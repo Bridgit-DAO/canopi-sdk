@@ -13,6 +13,6 @@ Search: `python3 .claude/skills/canopi-opportunity/register.py search "<words>"`
 |---|---|---|---|---|---|
 | [& (The & Company) MCP](and-company/evaluation.md) | 2026-11-07 | Pilot 19/30 | tablication, smart-tag | evaluated | |
 | [Lumina CASA + OASIS + Enlightened Nations](lumina-casa-oasis/evaluation.md) | 2026-11-24 | Park 17/30 | community | parked | [#6](https://github.com/Bridgit-DAO/canopi-sdk/pull/6) |
-| [Mito (Mito Labs)](mitolabs/evaluation.md) | 2026-11-28 | Pilot 22/30 | assistant, smart-tag, tablication | evaluated | [#7](https://github.com/Bridgit-DAO/canopi-sdk/pull/7) |
+| [Mito (Mito Labs)](mitolabs/evaluation.md) | 2026-11-28 (v2 2026-11-30) | Pilot 22/30 | assistant, smart-tag, events, community, white-label, tablication | evaluated | [#7](https://github.com/Bridgit-DAO/canopi-sdk/pull/7) |
 
 The Mito evaluation itself arrives with PR #7; its registry entry is here already.

@@ -4,37 +4,48 @@
   "links": [
     "https://mitolabs.ai"
   ],
-  "evaluated": "2026-11-28",
+  "evaluated": "2026-11-28 (v2 re-run 2026-11-30)",
   "verdict": "Pilot",
   "score": 22,
-  "summary": "Work platform for impact groups (missions, tasks, activation kits, AI operator) with an undocumented MCP server (OAuth + PKCE, open CORS). Start with a two-connector assistant demo and a mito-mission smart tag; the side-panel tablication waits on a non-redirect sign-in.",
+  "summary": "Work platform for impact groups (missions, tasks, activation kits, AI operator) with an undocumented MCP server and no events feature. Package: two-connector assistant demo, mito-mission smart tag (draft validates), mission sessions as Canopi Events; Platform partner / Branded Embed conversation later.",
   "surfaces": [
     "assistant",
     "smart-tag",
+    "events",
+    "community",
+    "white-label",
     "tablication"
   ],
   "package": [
     "Two-connector assistant demo (no code)",
     "mito-mission smart tag",
-    "Tablication once Mito offers a device-code grant"
+    "Mission sessions as Canopi Events (recurring, on the mission's page)",
+    "Later: Branded Embed / Platform partner"
   ],
   "dps_advanced": [
     "DP7",
     "DP8",
+    "DP11",
+    "DP17",
+    "DP19",
     "DP22"
   ],
   "dps_at_risk": [
     "DP4",
-    "DP22"
+    "DP6",
+    "DP18",
+    "DP20"
   ],
   "blockers": [
     "Sign-in is redirect-only (no device-code grant)",
-    "Tool list unknown until someone signs in"
+    "Tool list unknown until someone signs in",
+    "Events is off on production"
   ],
   "owner_decisions": [
-    "Sign in to Mito and connect its MCP to the owner's assistant",
-    "Build mito-mission now or wait",
+    "Go on the package",
+    "Sign in to Mito for step 0",
     "Pilot community (Regenworld vs DP V1.1)",
+    "Raise white-label now or later",
     "Which partner asks to send"
   ],
   "status": "evaluated",
