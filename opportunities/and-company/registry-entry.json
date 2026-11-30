@@ -1,0 +1,41 @@
+{
+  "slug": "and-company",
+  "name": "& (The & Company) MCP",
+  "links": [
+    "https://docs.and.com/mcp"
+  ],
+  "evaluated": "2026-11-07",
+  "verdict": "Pilot",
+  "score": 19,
+  "summary": "Consumer identity-and-relationships network with an MCP server (ask synthesized questions about your connections, peer questions). Proposed \"Ask my people\" tablication plus a public network-ask smart tag that carries only the asker's own question and takeaway.",
+  "surfaces": [
+    "tablication",
+    "smart-tag"
+  ],
+  "package": [
+    "Ask my people tablication (device-code sign-in)",
+    "network-ask smart tag"
+  ],
+  "dps_advanced": [
+    "DP1",
+    "DP8",
+    "DP18"
+  ],
+  "dps_at_risk": [
+    "DP4",
+    "DP11",
+    "DP13"
+  ],
+  "blockers": [
+    "mcp.and.com/mcp answers no CORS preflight (OPTIONS 404)"
+  ],
+  "owner_decisions": [
+    "Go or no-go",
+    "Who asks & to add CORS (relay advised against)",
+    "Token memory-only vs remembered on the device"
+  ],
+  "status": "evaluated",
+  "pr": "",
+  "evaluation_path": "opportunities/and-company/evaluation.md",
+  "source_lead": "owner"
+}

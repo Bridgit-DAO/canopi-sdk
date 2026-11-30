@@ -1,0 +1,37 @@
+{
+  "slug": "lumina-casa-oasis",
+  "name": "Lumina CASA + OASIS + Enlightened Nations",
+  "links": [
+    "https://www.luminacasa.co",
+    "https://www.oasisomniverse.one/"
+  ],
+  "evaluated": "2026-11-24",
+  "verdict": "Park",
+  "score": 17,
+  "summary": "Retreat-and-residency community brand (Lumina CASA) on top of OASIS, a large one-developer API with open CORS and a DID sign-in. No module worth building now; fits as a community partner (no code). Both sides are selling tokens/NFTs, so Canopi must not appear to endorse the sales; OASIS karma conflicts with DP18.",
+  "surfaces": [
+    "community"
+  ],
+  "package": [
+    "Take the conversation; possible community listing (no code)"
+  ],
+  "dps_advanced": [
+    "DP8"
+  ],
+  "dps_at_risk": [
+    "DP18",
+    "DP6",
+    "DP17"
+  ],
+  "blockers": [
+    "No shared use yet; reputational risk from token pre-sale"
+  ],
+  "owner_decisions": [
+    "Reply to GS or not",
+    "List a token-pre-sale community or not"
+  ],
+  "status": "parked",
+  "pr": "https://github.com/Bridgit-DAO/canopi-sdk/pull/6",
+  "evaluation_path": "opportunities/lumina-casa-oasis/evaluation.md",
+  "source_lead": "GS in a group chat"
+}
