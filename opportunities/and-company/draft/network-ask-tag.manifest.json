@@ -1,0 +1,118 @@
+{
+  "manifestVersion": 2,
+  "kind": "smart-tag",
+  "id": "live.canopi.network-ask-tag",
+  "name": "Asked my people",
+  "version": "0.1.0",
+  "description": "A public marker that you asked people you know about this page, plus your own takeaway once you have one. Never carries anyone else's answer.",
+  "author": {
+    "name": "Canopi",
+    "url": "https://canopi.live"
+  },
+  "triggers": [
+    {
+      "type": "page"
+    },
+    {
+      "type": "selection"
+    }
+  ],
+  "smartTag": {
+    "tagType": "network-ask",
+    "emoji": "\ud83e\udd1d",
+    "label": "Asked my people",
+    "tier": "composer",
+    "statusMode": "coordinated",
+    "payloadSchema": {
+      "type": "object",
+      "required": [
+        "question",
+        "status",
+        "network"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "status": {
+          "enum": [
+            "asked",
+            "answered",
+            "closed"
+          ],
+          "x-canopi-index": "enum"
+        },
+        "network": {
+          "enum": [
+            "and"
+          ],
+          "x-canopi-index": "enum"
+        },
+        "takeaway": {
+          "type": "string",
+          "maxLength": 1000
+        }
+      }
+    },
+    "summary": "Asked my people: {{question}}",
+    "form": {
+      "order": [
+        "question",
+        "status",
+        "takeaway",
+        "network"
+      ],
+      "labels": {
+        "question": "Question",
+        "status": "Status",
+        "takeaway": "My takeaway (my own words)",
+        "network": "Network"
+      },
+      "hints": {
+        "takeaway": "Your own summary. Don't paste anyone's answer."
+      }
+    },
+    "presentation": {
+      "pill": {
+        "emoji": "\ud83e\udd1d",
+        "label": "Asked my people",
+        "metric": {
+          "type": "field",
+          "field": "status"
+        }
+      },
+      "popovers": [
+        {
+          "trigger": "hover",
+          "title": "Asked my people",
+          "body": [
+            {
+              "type": "quote",
+              "field": "question"
+            },
+            {
+              "type": "badge",
+              "field": "status"
+            },
+            {
+              "type": "text",
+              "field": "takeaway"
+            },
+            {
+              "type": "author"
+            }
+          ]
+        }
+      ],
+      "onClick": "openTablication"
+    },
+    "surfaces": {
+      "discuss": "inline",
+      "home": "live.canopi.ask-my-people",
+      "composer": "both"
+    }
+  }
+}

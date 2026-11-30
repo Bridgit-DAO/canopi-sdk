@@ -1,0 +1,16 @@
+{
+  "manifestVersion": 2,
+  "kind": "tablication",
+  "id": "live.canopi.ask-my-people",
+  "name": "Ask my people",
+  "version": "0.1.0",
+  "description": "Ask the people you know about the page you're on, through your & (&tag) account. You sign in to & on your phone, and the token stays on this device.",
+  "author": { "name": "Canopi", "url": "https://canopi.live" },
+  "permissions": ["page:context", "storage:module", "ui:badge", "tags:compose", "tags:read:network-ask"],
+  "network": { "connect": ["api.and.com", "mcp.and.com"] },
+  "tablication": {
+    "tab": { "id": "ask-my-people-tab", "title": "Ask", "icon": "🤝", "order": 70 },
+    "entry": { "html": "index.html" },
+    "contains": ["network-ask"]
+  }
+}
