@@ -1,0 +1,66 @@
+{
+  "manifestVersion": 2,
+  "kind": "smart-tag",
+  "id": "live.canopi.mitolabs.mission-tag",
+  "name": "Mito mission",
+  "version": "0.1.0",
+  "description": "Mark a page with a Mito mission, an open need on it, or a progress update. The tag keeps its own title, need and status, so the record stays readable if the Mito page changes or goes away.",
+  "author": { "name": "Canopi", "url": "https://canopi.live" },
+  "triggers": [{ "type": "page" }, { "type": "selection" }],
+  "smartTag": {
+    "tagType": "mito-mission",
+    "emoji": "🧭",
+    "label": "Mission",
+    "tier": "composer",
+    "statusMode": "coordinated",
+    "payloadSchema": {
+      "type": "object",
+      "required": ["title", "url", "kind", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "url": { "type": "string", "format": "uri", "maxLength": 500 },
+        "kind": { "enum": ["mission", "need", "progress"], "x-canopi-index": "enum" },
+        "status": { "enum": ["open", "in-progress", "done"], "x-canopi-index": "enum" },
+        "need": { "type": "string", "maxLength": 280 },
+        "update": { "type": "string", "maxLength": 1000 }
+      }
+    },
+    "summary": "Mission {{kind}}: {{title}}",
+    "form": {
+      "order": ["kind", "title", "url", "need", "status", "update"],
+      "labels": {
+        "kind": "What is this",
+        "title": "Mission or need",
+        "url": "Link to the mission",
+        "need": "What help is needed",
+        "status": "Status",
+        "update": "Progress update (your own words)"
+      },
+      "hints": {
+        "url": "The public mission page on mitolabs.ai.",
+        "update": "Say what changed. Don't paste other people's messages from Mito."
+      }
+    },
+    "presentation": {
+      "pill": { "emoji": "🧭", "label": "Mission", "metric": { "type": "field", "field": "status" } },
+      "popovers": [
+        {
+          "trigger": "hover",
+          "title": "Mito mission",
+          "body": [
+            { "type": "quote", "field": "title" },
+            { "type": "badge", "field": "kind" },
+            { "type": "badge", "field": "status" },
+            { "type": "text", "field": "need" },
+            { "type": "text", "field": "update" },
+            { "type": "link", "field": "url", "label": "Open the mission" },
+            { "type": "author" }
+          ]
+        }
+      ],
+      "onClick": "openPopover"
+    },
+    "surfaces": { "discuss": "inline", "composer": "discuss" }
+  }
+}
