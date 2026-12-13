@@ -67,6 +67,16 @@ canopi did remove <id>                 # that key can no longer sign you in
 
 The private key never leaves your machine: Canopi gets a signature over a one-time challenge (a compact JWS, `EdDSA`). A key can be linked to one account, and an account can hold up to five. Your DID is shown only to you. Linking one does not create an account: sign in with the browser first.
 
+## Check a post's provenance
+
+```bash
+canopi verify <postId> --pretty
+```
+
+Canopi seals a record of each post when it is made, edited or deleted. `verify` reads that record and Canopi's published keys (`/.well-known/canopi-provenance`) and checks them on your machine: the record's id, the seal, that each record follows the one before it, and that the text shown now is the text that was sealed. `ok` is `true`, `false` (exit code 1, with a `reason`: `content`, `seal`, `id`, `shape` or `chain`), or `null` for a post with no sealed record. No sign-in is needed for a public post.
+
+A valid seal shows what Canopi recorded and that the text has not changed since. It does not show that the text is true, and the key is Canopi's, not the author's.
+
 ## Behaviour
 
 - Never posts to the public square by default: pass `--embed <canopiId>` or `--community-id <uuid>`.
