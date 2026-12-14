@@ -1,0 +1,5 @@
+:root{--page-bg:#ffffff;--page-text:#212529;--page-sub:#6c757d}
+[data-theme="dark"]{--page-bg:#1a1a1a;--page-text:#ffffff;--page-sub:#d0d0d0}
+html,body{margin:0;background:var(--page-bg);color:var(--page-text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.boot{margin:0;padding:14px;font-size:13px;color:var(--page-sub)}
