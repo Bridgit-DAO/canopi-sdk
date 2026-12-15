@@ -33,6 +33,7 @@ import {
   saveConfig,
 } from './config.js';
 import { fail, printJson } from './output.js';
+import { verifyPost } from './provenance.js';
 
 const { version } = createRequire(import.meta.url)('../package.json') as { version: string };
 
@@ -71,6 +72,20 @@ async function run<T>(cmd: Command, fn: () => Promise<T>): Promise<void> {
     fail(message, prettyFromCmd(cmd));
   }
 }
+
+program
+  .command('verify')
+  .description('Check a post\'s provenance record on this machine: the record id, Canopi\'s seal, the history, and that the text shown now is the text that was sealed. Exits 1 when a check fails.')
+  .argument('<postId>', 'Post id')
+  .action(async (postId: string, _opts, cmd) => {
+    try {
+      const result = await verifyPost(clientFromCmd(cmd), postId);
+      printJson(result, prettyFromCmd(cmd));
+      if (result.ok === false) process.exitCode = 1;
+    } catch (err) {
+      fail(err instanceof Error ? err.message : String(err), prettyFromCmd(cmd));
+    }
+  });
 
 program
   .command('config')
