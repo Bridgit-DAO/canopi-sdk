@@ -1,0 +1,30 @@
+{
+  "manifestVersion": 2,
+  "kind": "tablication",
+  "id": "io.github.srafix222.early-warning",
+  "name": "Early Warning",
+  "version": "0.1.0",
+  "description": "Prototype of verified emergency alerts with source, severity, maps and nearby alerts. Uses simulated demo data and is not an official source of warnings.",
+  "author": {
+    "name": "Micah Nyatindo",
+    "url": "https://github.com/Srafix222"
+  },
+  "permissions": [
+    "storage:module"
+  ],
+  "network": {
+    "connect": [
+      "tile.openstreetmap.org"
+    ]
+  },
+  "tablication": {
+    "tab": {
+      "id": "early-warning-tab",
+      "title": "Early Warning",
+      "order": 20
+    },
+    "entry": {
+      "html": "index.html"
+    }
+  }
+}
