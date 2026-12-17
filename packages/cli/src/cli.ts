@@ -34,6 +34,7 @@ import {
 } from './config.js';
 import { fail, printJson } from './output.js';
 import { verifyPost } from './provenance.js';
+import { checkModule, initModule, moduleStatus, STAGING_API, submitModule } from './module.js';
 
 const { version } = createRequire(import.meta.url)('../package.json') as { version: string };
 
@@ -694,6 +695,68 @@ program
         },
       });
     });
+  });
+
+const mod = program
+  .command('module')
+  .description('Ship an SDK module from your own repo: init, check, submit, status (modules in canopi-sdk ship by pull request)');
+
+function moduleClient(cmd: Command, staging?: boolean): { client: CanopiClient; token?: string } {
+  const root = cmd.optsWithGlobals();
+  const config = loadConfig({ baseUrl: root.baseUrl ?? (staging ? STAGING_API : undefined), token: root.token, userId: root.userId });
+  return { client: new CanopiClient(config), token: config.token };
+}
+
+mod
+  .command('init')
+  .description('Scaffold a module with a valid manifest.json')
+  .argument('[folder]', 'Folder to create (default: the current one)', '.')
+  .option('--kind <kind>', 'tablication or smart-tag', 'tablication')
+  .requiredOption('--id <id>', 'Module id, a reversed domain you control, e.g. io.github.yourname.my-module')
+  .option('--name <name>', 'Display name', 'My module')
+  .option('--author <name>', 'Author name', 'Me')
+  .action(async (folder: string, opts, cmd) => {
+    await run(cmd, async () => {
+      if (opts.kind !== 'tablication' && opts.kind !== 'smart-tag') throw new Error('--kind must be tablication or smart-tag');
+      return initModule(folder, { kind: opts.kind, id: opts.id, name: opts.name, author: opts.author });
+    });
+  });
+
+mod
+  .command('check')
+  .description('Validate a module folder the way the canopi-sdk pull request check does')
+  .argument('[folder]', 'Module folder (default: the current one)', '.')
+  .option('--offline', 'Do not ask Canopi whether this version already exists')
+  .option('--staging', 'Ask staging instead of production')
+  .action(async (folder: string, opts, cmd) => {
+    try {
+      const report = await checkModule(folder, opts.offline ? undefined : moduleClient(cmd, opts.staging).client);
+      printJson(report, prettyFromCmd(cmd));
+      if (!report.ok) process.exitCode = 1;
+    } catch (err) {
+      fail(err instanceof Error ? err.message : String(err), prettyFromCmd(cmd));
+    }
+  });
+
+mod
+  .command('submit')
+  .description('Check, build and submit as you (canopi auth login); a Canopi admin reviews it')
+  .argument('[folder]', 'Module folder (default: the current one)', '.')
+  .option('--staging', 'Submit to staging (staging.api.canopi.live)')
+  .action(async (folder: string, opts, cmd) => {
+    await run(cmd, () => {
+      const { client, token } = moduleClient(cmd, opts.staging);
+      return submitModule(client, folder, { token });
+    });
+  });
+
+mod
+  .command('status')
+  .description("Each version's status, with the reviewer's note when rejected")
+  .argument('<id>', 'Module id')
+  .option('--staging', 'Ask staging')
+  .action(async (id: string, opts, cmd) => {
+    await run(cmd, () => moduleStatus(moduleClient(cmd, opts.staging).client, id));
   });
 
 await program.parseAsync(process.argv);
