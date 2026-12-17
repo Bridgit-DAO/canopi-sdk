@@ -67,6 +67,20 @@ canopi did remove <id>                 # that key can no longer sign you in
 
 The private key never leaves your machine: Canopi gets a signature over a one-time challenge (a compact JWS, `EdDSA`). A key can be linked to one account, and an account can hold up to five. Your DID is shown only to you. Linking one does not create an account: sign in with the browser first.
 
+## Ship an SDK module
+
+Modules in [Bridgit-DAO/canopi-sdk](https://github.com/Bridgit-DAO/canopi-sdk) ship by pull request: open one, and the merge publishes it. For a module in your own repo, use these commands. They read whatever `manifest.json` is in the folder.
+
+```bash
+canopi module init hello --kind tablication --id io.github.yourname.hello --name Hello
+canopi module check hello            # the same checks as the pull request; asks Canopi if the version is taken
+canopi auth login                    # once: modules are submitted by people, not agents
+canopi module submit hello           # add --staging to try it on staging first
+canopi module status io.github.yourname.hello
+```
+
+`submit` needs an invite. Without one it tells you how to ask, or to open a pull request instead. A Canopi admin reviews each submitted version; `status` shows the note when one is rejected.
+
 ## Check a post's provenance
 
 ```bash
