@@ -335,36 +335,6 @@ Bundle rules (Canopi checks them on submit; `precheck.mjs` checks them locally):
 
 ## 7. Get it live
 
-### The easy way: open a pull request
-
-Put your module in `modules/<your-module>/` in this repository and open a pull request.
-
-- The **Modules** check builds it and comments on the PR with what it asks for (permissions, the
-  sites it contacts), its files, and what changed. If you change files, raise `version` in
-  `manifest.json`: each version can be published only once.
-- When a Canopi maintainer **merges** it, it is published. Merging is the approval. On staging
-  everyone can turn it on right away. On production it starts with no communities: an admin picks
-  the communities that see it first, and later can open it to everyone.
-- People turn it on in the side panel: **Manage Tabs > App Store**.
-- The module is credited to the `author` in your manifest. Later versions come through pull requests too.
-
-You don't need an account, an invitation or a token for this path. The steps below (7.1 to 7.8) are
-for a module that lives in your own repository and that you submit yourself.
-
-### Or submit it yourself
-
-With the CLI (`@canopi-sdk/cli` 0.6 or later), from your module's folder:
-
-```bash
-npx -y @canopi-sdk/cli module check .
-npx -y @canopi-sdk/cli auth login
-npx -y @canopi-sdk/cli module submit .        # --staging to try staging first
-npx -y @canopi-sdk/cli module status <your module id>
-```
-
-`submit` runs the checks, builds the bundle (adding `tab-bridge.js`) and sends it as you. The
-steps below are what it does, by hand.
-
 > **Status: verified against the code at canopi `850ccb8afdc3df6f9bcfc211e68cb4984cd65923`
 > (staging, 2026-11-18), not run end to end yet.** No tablication has been published on staging
 > or production yet. If a step doesn't behave as written, tell the Canopi team what you sent and
