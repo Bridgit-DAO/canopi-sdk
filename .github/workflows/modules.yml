@@ -1,0 +1,43 @@
+name: Modules
+
+# Module report on pull requests (canopi docs/planning/SDK_MODULE_PUBLISHING_SPEC.md §1).
+# Runs with a read-only token, also for fork PRs: it builds the changed modules, checks the version
+# went up, and uploads the report. modules-report.yml posts it as a PR comment from a trusted context.
+
+on:
+  pull_request:
+    paths: ['modules/**']
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build -w packages/shared -w packages/manifest -w packages/tab-bridge
+      - name: Module report
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MODULE_REPORT_OUT: module-report.md
+        run: |
+          set +e
+          node scripts/module-report.mjs "$BASE_SHA"
+          status=$?
+          cat module-report.md >> "$GITHUB_STEP_SUMMARY"
+          exit $status
+      - name: Keep the report for the comment
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: module-report
+          path: module-report.md
+          retention-days: 7

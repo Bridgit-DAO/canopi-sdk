@@ -4,6 +4,8 @@ Build modules for [Canopi](https://canopi.live): smart tags and tablications (si
 
 **New here? Follow [`docs/FIRST_MODULE.md`](./docs/FIRST_MODULE.md):** build, preview and submit your first tablication. It needs only this repository.
 
+**Ship a module:** put it in `modules/<name>/` and open a pull request. A check comments with what the module asks for; when it is merged, it is published to Canopi (everyone on staging; on production, the communities an admin picks, then everyone). Details: [`docs/FIRST_MODULE.md` §7](./docs/FIRST_MODULE.md#7-get-it-live).
+
 ## What Canopi loads today
 
 Canopi loads **modules**: a folder with a `manifest.json` (module manifest v2) and, for a tablication, the files of a small web app.
