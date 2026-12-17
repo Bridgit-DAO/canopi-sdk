@@ -3,7 +3,7 @@
   "kind": "tablication",
   "id": "io.github.srafix222.early-warning",
   "name": "Early Warning",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Prototype of verified emergency alerts with source, severity, maps and nearby alerts. Uses simulated demo data and is not an official source of warnings.",
   "author": {
     "name": "Micah Nyatindo",
