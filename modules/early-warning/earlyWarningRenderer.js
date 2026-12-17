@@ -399,7 +399,7 @@ export class EarlyWarningRenderer {
             card.append(near);
         card.append(h('div', { class: 'ew-desc', text: a.summary }), h('div', {
             class: 'ew-meta',
-            text: `${a.source.verified ? 'Verified by ' : ''}${a.source.shortName} · ${timeAgo(a.updatedAt)}`,
+            text: `${a.source.verified ? 'Verified by ' : ''}${a.source.shortName} (simulated) · ${timeAgo(a.updatedAt)}`,
         }));
         if (safe)
             card.append(h('div', { class: 'ew-note', text: 'You marked yourself safe' }));
@@ -548,7 +548,7 @@ export class EarlyWarningRenderer {
         }), head, mapBlock, h('div', { class: 'ew-h', text: 'Where this comes from' }), h('div', {}, [
             h('div', {}, [
                 h('span', { class: 'ew-ok', text: a.source.verified ? 'Verified' : 'Not verified' }),
-                ` by ${a.source.name}`,
+                ` by ${a.source.name} (simulated)`,
             ]),
             kv('Source ID', a.source.sourceId),
             kv('Provenance score', `${a.source.provenanceScore} out of 100`),
