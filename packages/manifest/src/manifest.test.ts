@@ -128,6 +128,36 @@ describe('host rules from the security review', () => {
     expect(validateManifest(t).errors).toEqual([{ path: '/network/connect', message: '"api.canopi.live" is a Canopi host: use the canopi.tab bridge' }]);
   });
 
+  it('a tablication may declare one first-time tip: a short title and up to 140 characters of plain text', () => {
+    const t = clone(DISCUSS_TABLICATION_MANIFEST) as any;
+    t.tablication.tip = { title: 'Discuss this page', body: 'Everything said about this page lands here.' };
+    expect(validateManifest(t).errors).toEqual([]);
+    t.tablication.tip = { body: 'A tip needs no title.' };
+    expect(validateManifest(t).ok).toBe(true);
+
+    t.tablication.tip = { body: 'x'.repeat(141) };
+    expect(validateManifest(t).errors.map((e) => e.path)).toContain('/tablication/tip/body');
+    t.tablication.tip = { title: 'x'.repeat(41), body: 'Fine.' };
+    expect(validateManifest(t).errors.map((e) => e.path)).toContain('/tablication/tip/title');
+    t.tablication.tip = { body: 'Fine.', button: 'Buy now' };
+    expect(validateManifest(t).ok).toBe(false);
+    t.tablication.tip = {};
+    expect(validateManifest(t).ok).toBe(false);
+  });
+
+  it('a tip is text only: links and markup are refused, so it cannot be used as an advert', () => {
+    const t = clone(DISCUSS_TABLICATION_MANIFEST) as any;
+    for (const body of ['See https://example.org for more.', 'Visit www.example.org today.', 'Try example.com/deals now.', 'Read <b>this</b> first.', 'Mail sales@example.org to upgrade.']) {
+      t.tablication.tip = { body };
+      expect(validateManifest(t).errors).toEqual([{ path: '/tablication/tip/body', message: 'a tip is plain text: no links, addresses or markup' }]);
+    }
+    t.tablication.tip = { title: 'Go to example.org', body: 'Fine.' };
+    expect(validateManifest(t).errors.map((e) => e.path)).toEqual(['/tablication/tip/title']);
+    // Ordinary sentences with full stops and numbers are fine.
+    t.tablication.tip = { body: 'Alerts are checked every 5 min. Tap one to see the map, e.g. for your town.' };
+    expect(validateManifest(t).errors).toEqual([]);
+  });
+
   it('refuses the Live tab id too (Canopi refuses it on upload; launch review 2026-11-10)', () => {
     const t = clone(DISCUSS_TABLICATION_MANIFEST) as any;
     t.id = 'org.example.fake-live';

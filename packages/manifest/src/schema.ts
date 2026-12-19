@@ -142,6 +142,9 @@ export const MANIFEST_SCHEMA_V2 = {
         tab: { type: 'object', required: ['id', 'title'], additionalProperties: false, properties: { id, title: shortText(30), icon: { type: 'string', maxLength: 8 }, order: { type: 'integer', minimum: 0, maximum: 1000 } } },
         entry: { type: 'object', required: ['html'], additionalProperties: false, properties: { html: { type: 'string', pattern: '^[a-zA-Z0-9_./-]+\\.html$' } } },
         contains: { type: 'array', maxItems: 20, uniqueItems: true, items: tagType },
+        // One first-time tip, drawn by Canopi the first time a person opens the tab. Plain text only
+        // (validate.ts refuses links and markup). Canopi records who dismissed it; the tab does not.
+        tip: { type: 'object', required: ['body'], additionalProperties: false, properties: { title: shortText(40), body: shortText(140) } },
       },
     },
     overlayApp: {

@@ -194,6 +194,11 @@ Field limits:
 - `network.connect` takes up to 10 bare host names, with no scheme or path.
 - `contains` lists up to 20 smart-tag types that you own. Leave `network` and `contains` out if
   you don't need them.
+- `tip` is optional: one first-time tip that Canopi shows, with a "Got it" button, the first time a
+  person opens your tab. Add it inside `tablication` as
+  `"tip": { "title": "Hello", "body": "This tab shows the page you are on." }`. `title` is optional
+  and up to 40 characters; `body` is up to 140. It is plain text: links, addresses and markup are
+  refused. Canopi keeps the record of who has dismissed it, so your tab does not need to.
 - No other keys are allowed (`additionalProperties: false`).
 
 Permissions: `page:context`, `user:profile`, `storage:module`, `ui:badge`, `ui:openTab`,
