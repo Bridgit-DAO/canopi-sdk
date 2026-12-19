@@ -7,6 +7,13 @@ export const MAX_INDEX_FIELDS = 5;
 const INDEX_TYPES = new Set(['text', 'number', 'date', 'enum', 'ref']);
 /** Schema keywords Canopi refuses: regexes would run on its servers (ReDoS); no remote refs. */
 const FORBIDDEN_SCHEMA_KEYWORDS = new Set(['pattern', 'patternProperties', '$ref', '$dynamicRef']);
+/**
+ * What a first-time tip may not contain: a scheme or www address, a bare domain (a dot between
+ * letters with a top-level domain, as in example.com or example.org/deals), an email address, or a tag.
+ * "e.g." and "5 min. Tap" pass: the first has no top-level domain of 2+ letters after a 2+ letter name.
+ */
+const TIP_NOT_PLAIN = /(?:[a-z][a-z0-9+.-]*:\/\/|\bwww\.|[<>]|@[a-z0-9-]+\.|\b[a-z0-9-]{2,}\.[a-z]{2,}\b)/i;
+
 /** Built-in sidebar tab ids a tablication may not use. */
 export const RESERVED_TAB_IDS = new Set(['discuss-tab', 'live-tab', 'visibility-tab', 'people-tab', 'agent-tab', 'bookmarks-tab', 'patches-tab', 'settings-tab', 'manage-tab', 'rooms-tab', 'timelines-tab', 'wayback-tab', 'vault-tab', 'sdk-tab', 'sidebar-tab', 'current-tab', 'data-tab']);
 const CANOPI_HOST = /(^|\.)canopi\.live$/i;
@@ -93,6 +100,13 @@ export function validateManifest(input: unknown): ManifestValidation {
   // Canopi's own modules (live.canopi.*, reserved for Canopi by the host) keep their built-in tab ids.
   if (m.tablication && RESERVED_TAB_IDS.has(m.tablication.tab.id) && !m.id.startsWith('live.canopi.')) {
     errors.push({ path: '/tablication/tab/id', message: `"${m.tablication.tab.id}" is a built-in tab id` });
+  }
+  const tip = m.tablication?.tip;
+  if (tip) {
+    for (const part of ['title', 'body'] as const) {
+      const text = tip[part];
+      if (text !== undefined && TIP_NOT_PLAIN.test(text)) errors.push({ path: `/tablication/tip/${part}`, message: 'a tip is plain text: no links, addresses or markup' });
+    }
   }
   if (m.smartTag) {
     for (const p of forbiddenSchemaKeywords(m.smartTag.payloadSchema, '/smartTag/payloadSchema')) {

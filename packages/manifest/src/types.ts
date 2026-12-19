@@ -62,6 +62,6 @@ export interface ManifestV2 {
   triggers?: Trigger[];
   activation?: 'show' | 'list' | 'badge';
   smartTag?: SmartTagSection;
-  tablication?: { tab: { id: string; title: string; icon?: string; order?: number }; entry: { html: string }; contains?: string[] };
+  tablication?: { tab: { id: string; title: string; icon?: string; order?: number }; entry: { html: string }; contains?: string[]; tip?: { title?: string; body: string } };
   overlayApp?: { role?: 'leaf' | 'composite'; defaultPosition?: 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'; collapseOnAnchorFocus?: boolean; defaultAction?: 'openSidepanel' | 'openComposer' | 'openTablication' | 'none' };
 }
