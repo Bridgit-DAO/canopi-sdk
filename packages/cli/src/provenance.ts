@@ -8,10 +8,14 @@
  *   2. the seal is a detached JWS (EdDSA) over that body, made with a key Canopi publishes at
  *      /.well-known/canopi-provenance;
  *   3. each record points at the one before it, back to the post's first;
- *   4. the text shown now, hashed with the record's salt, is the hash the newest record sealed.
+ *   4. the text shown now, hashed with the record's salt, is the hash the newest record sealed;
+ *   5. when the record names an author key, the author's own signature over the same body verifies with
+ *      the public key the record carries, that key hashes to the id inside the sealed body, and Canopi's
+ *      seal attests the key was the author's and open. Then the post is "Signed by the author".
  *
  * A valid seal shows what Canopi recorded and that the text has not changed since. It does not show that
- * the text is true, and the key is Canopi's, not the author's.
+ * the text is true. A seal alone is Canopi's key, not the author's; an author signature is a key the
+ * author holds, and Canopi's seal is the evidence that the key was theirs.
  *
  * The format is Canopi's `canopi.provenance` version 2 envelope. Node's built-in crypto only.
  */
@@ -21,6 +25,7 @@ import type { CanopiClient } from './client.js';
 export const PROVENANCE_DOMAIN = 'canopi.provenance';
 export const PROVENANCE_VERSION = 2;
 const SEAL_TYP = 'canopi-provenance-seal+jws';
+export const AUTHOR_TYP = 'canopi-provenance-author+jws';
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const FIXED_SENTENCE =
@@ -30,13 +35,13 @@ export type SealKey = { kid: string; kty: string; crv: string; x: string; closed
 export type Envelope = {
   id: string;
   body: Record<string, any>;
-  proofs: Array<{ type?: string; jws?: string }>;
+  proofs: Array<{ type?: string; jws?: string; key?: string; publicKey?: string }>;
   salt?: string | null;
   erased?: boolean;
 };
 export type EnvelopeCheck =
-  | { ok: true; kid: string; keyClosedAt: string | null; content: 'matches' | 'not_checked' }
-  | { ok: false; reason: 'shape' | 'id' | 'seal' | 'content' };
+  | { ok: true; level: 1 | 2; kid: string; keyClosedAt: string | null; content: 'matches' | 'not_checked'; authorKey: string | null }
+  | { ok: false; reason: 'shape' | 'id' | 'seal' | 'author' | 'content' };
 
 /** RFC 8785 (JSON Canonicalization Scheme). Throws on anything JSON cannot represent. */
 export function canonicalize(value: unknown): string {
@@ -69,7 +74,36 @@ export function contentHash(salt: string, text: string): string {
   return sha256(Buffer.from(salt, 'base64url'), Buffer.from(String(text ?? ''), 'utf8'));
 }
 
-function verifySeal(body: unknown, jws: unknown, keys: SealKey[]): { kid: string } | null {
+/** The id of an Ed25519 signing key: "ed25519:" + base64url(SHA-256(raw 32-byte public key)). */
+export function signingKeyId(publicKey: unknown): string | null {
+  if (typeof publicKey !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(publicKey)) return null;
+  const raw = Buffer.from(publicKey, 'base64url');
+  if (raw.length !== 32) return null;
+  return `ed25519:${crypto.createHash('sha256').update(raw).digest('base64url')}`;
+}
+
+/** Detached compact JWS over the canonical body, as an author or a key registration signs it. */
+export function signDetached(body: unknown, opts: { privateKey: crypto.KeyObject; kid: string; typ: string }): string {
+  const h = Buffer.from(JSON.stringify({ alg: 'EdDSA', kid: opts.kid, typ: opts.typ })).toString('base64url');
+  const p = Buffer.from(canonicalize(body)).toString('base64url');
+  return `${h}..${crypto.sign(null, Buffer.from(`${h}.${p}`, 'ascii'), opts.privateKey).toString('base64url')}`;
+}
+
+function verifyAuthor(body: unknown, proof: { jws?: string; publicKey?: string }, keyId: string): boolean {
+  const m = /^([A-Za-z0-9_-]+)\.\.([A-Za-z0-9_-]+)$/.exec(String(proof.jws || ''));
+  if (!m || signingKeyId(proof.publicKey) !== keyId) return false;
+  try {
+    const header = JSON.parse(Buffer.from(m[1], 'base64url').toString('utf8'));
+    if (!header || header.alg !== 'EdDSA' || header.kid !== keyId || header.typ !== AUTHOR_TYP) return false;
+    const key = crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: proof.publicKey }, format: 'jwk' });
+    const input = Buffer.from(`${m[1]}.${Buffer.from(canonicalize(body)).toString('base64url')}`, 'ascii');
+    return crypto.verify(null, input, key, Buffer.from(m[2], 'base64url'));
+  } catch {
+    return false;
+  }
+}
+
+function verifySeal(body: unknown, jws: unknown, keys: SealKey[]): { kid: string; attests: any } | null {
   const m = /^([A-Za-z0-9_-]+)\.\.([A-Za-z0-9_-]+)$/.exec(String(jws || ''));
   if (!m) return null;
   let header: any;
@@ -84,7 +118,7 @@ function verifySeal(body: unknown, jws: unknown, keys: SealKey[]): { kid: string
   try {
     const key = crypto.createPublicKey({ key: { kty: 'OKP', crv: 'Ed25519', x: jwk.x }, format: 'jwk' });
     const input = Buffer.from(`${m[1]}.${Buffer.from(canonicalize(body)).toString('base64url')}`, 'ascii');
-    return crypto.verify(null, input, key, Buffer.from(m[2], 'base64url')) ? { kid: header.kid } : null;
+    return crypto.verify(null, input, key, Buffer.from(m[2], 'base64url')) ? { kid: header.kid, attests: header.attests ?? null } : null;
   } catch {
     return null;
   }
@@ -102,13 +136,23 @@ export function verifyEnvelope(envelope: Envelope, opts: { keys: SealKey[]; text
     return { ok: false, reason: 'shape' };
   }
   if (e.id !== id) return { ok: false, reason: 'id' };
-  let sealed: { kid: string } | null = null;
+  let sealed: { kid: string; attests: any } | null = null;
   for (const proof of e.proofs) {
     if (!proof || proof.type !== 'seal') continue;
     sealed = verifySeal(e.body, proof.jws, opts.keys);
     if (sealed) break;
   }
   if (!sealed) return { ok: false, reason: 'seal' };
+  // A record that names an author key must carry that author's signature. Never a quiet fall back to a seal.
+  const authorKey: string | null = typeof e.body.actor?.key === 'string' ? e.body.actor.key : null;
+  const hasAuthorProof = e.proofs.some((p) => p && p.type === 'author');
+  let level: 1 | 2 = 1;
+  if (authorKey || hasAuthorProof) {
+    const proof = e.proofs.find((p) => p && p.type === 'author' && p.key === authorKey);
+    if (!authorKey || !proof || !verifyAuthor(e.body, proof, authorKey)) return { ok: false, reason: 'author' };
+    if (sealed.attests?.level !== 2 || sealed.attests?.authorKeyActive !== true) return { ok: false, reason: 'author' };
+    level = 2;
+  }
   let content: 'matches' | 'not_checked' = 'not_checked';
   if (opts.text !== undefined && opts.text !== null && opts.salt) {
     let hash: string;
@@ -122,7 +166,7 @@ export function verifyEnvelope(envelope: Envelope, opts: { keys: SealKey[]; text
   }
   const kid = sealed.kid;
   const jwk = opts.keys.find((k) => k.kid === kid);
-  return { ok: true, kid, keyClosedAt: (jwk && jwk.closedAt) || null, content };
+  return { ok: true, level, kid, keyClosedAt: (jwk && jwk.closedAt) || null, content, authorKey: level === 2 ? authorKey : null };
 }
 
 export type VerifyStep = {
@@ -135,14 +179,19 @@ export type VerifyStep = {
   reason: string | null;
   kid: string | null;
   keyClosedAt: string | null;
+  /** 2 when the author's own signature on this record verifies, 1 for Canopi's seal alone. */
+  level: 0 | 1 | 2;
+  authorKey: string | null;
 };
 
 export type VerifyResult = {
   post: string;
   /** true: every record verifies here. false: something does not. null: the post has no sealed record. */
   ok: boolean | null;
-  level: 0 | 1;
+  level: 0 | 1 | 2;
   label: string;
+  /** The author's signing key on the newest record, when they signed it. */
+  authorKey: string | null;
   reason: string | null;
   /** 'matches': the text shown now is what the newest record sealed. */
   text: 'matches' | 'does_not_match' | 'not_checked' | 'deleted';
@@ -157,6 +206,8 @@ export type VerifyResult = {
 const LABELS = {
   none: 'Recorded, not signed',
   sealed: 'Sealed by Canopi',
+  signed: 'Signed by the author',
+  author: 'Author signature does not verify',
   content: 'Changed since Canopi sealed it',
   seal: 'Seal does not verify',
   record: 'Record does not verify',
@@ -181,7 +232,7 @@ export function checkRecord(record: any, discovery: any, text: string | null): V
     note: FIXED_SENTENCE,
   };
   if (history.length === 0) {
-    return { ...base, ok: null, level: 0, label: LABELS.none, reason: null, text: 'not_checked', sealedAt: null, history: [] };
+    return { ...base, ok: null, level: 0, label: LABELS.none, authorKey: null, reason: null, text: 'not_checked', sealedAt: null, history: [] };
   }
   const last = history.length - 1;
   const steps: VerifyStep[] = [];
@@ -217,20 +268,26 @@ export function checkRecord(record: any, discovery: any, text: string | null): V
       reason,
       kid: check.ok ? check.kid : null,
       keyClosedAt: check.ok ? check.keyClosedAt : null,
+      level: ok && check.ok ? check.level : 0,
+      authorKey: check.ok ? check.authorKey : null,
     });
   });
   const ok = failure === null;
+  // The level is the newest record's: an edit the author did not sign reads "Sealed by Canopi".
+  const level = ok ? steps[last].level : 0;
   const label = ok
-    ? LABELS.sealed
+    ? (level === 2 ? LABELS.signed : LABELS.sealed)
     : failure === 'content' ? LABELS.content
       : failure === 'seal' ? LABELS.seal
+      : failure === 'author' ? LABELS.author
         : failure === 'chain' ? LABELS.chain
           : LABELS.record;
   return {
     ...base,
     ok,
-    level: ok ? 1 : 0,
+    level,
     label,
+    authorKey: ok ? steps[last].authorKey : null,
     reason: failure,
     text: textState,
     sealedAt: steps[last].at,

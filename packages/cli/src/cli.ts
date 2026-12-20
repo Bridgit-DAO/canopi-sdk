@@ -34,6 +34,7 @@ import {
 } from './config.js';
 import { fail, printJson } from './output.js';
 import { verifyPost } from './provenance.js';
+import { closeSigningKey, defaultSigningKeyFile, listSigningKeys, loadSigningKey, registerSigningKey, signingKeygen } from './signing.js';
 import { checkModule, initModule, moduleStatus, STAGING_API, submitModule } from './module.js';
 
 const { version } = createRequire(import.meta.url)('../package.json') as { version: string };
@@ -76,7 +77,7 @@ async function run<T>(cmd: Command, fn: () => Promise<T>): Promise<void> {
 
 program
   .command('verify')
-  .description('Check a post\'s provenance record on this machine: the record id, Canopi\'s seal, the history, and that the text shown now is the text that was sealed. Exits 1 when a check fails.')
+  .description('Check a post\'s provenance record on this machine: the record id, Canopi\'s seal, the author\'s signature when there is one, the history, and that the text shown now is the text that was sealed. Exits 1 when a check fails.')
   .argument('<postId>', 'Post id')
   .action(async (postId: string, _opts, cmd) => {
     try {
@@ -274,6 +275,63 @@ did
   .argument('<id>', 'Linked DID id (from canopi did list)')
   .action(async (id, _opts, cmd) => {
     await run(cmd, async () => ({ ok: true, ...(await removeDid(clientFromCmd(cmd), String(id))) }));
+  });
+
+const keys = program
+  .command('keys')
+  .description('Signing keys for your posts: make one, register it, list, close. A signing key is public and cannot sign you in');
+
+keys
+  .command('create')
+  .description('Make an Ed25519 signing key file (mode 0600) and register its public half with your account. The private key never leaves this machine')
+  .option('--out <file>', 'Where to write the key', defaultSigningKeyFile())
+  .option('--label <text>', 'A name for this key, up to 80 characters (e.g. laptop)')
+  .option('--no-register', 'Only make the file; register it later with canopi keys register')
+  .action(async (opts, cmd) => {
+    await run(cmd, async () => {
+      const key = signingKeygen(String(opts.out));
+      const made = { ok: true, key: key.id, publicKey: key.publicKey, keyFile: key.keyFile };
+      if (opts.register === false) return { ...made, registered: false };
+      try {
+        const out = await registerSigningKey(clientFromCmd(cmd), key, opts.label);
+        return { ...made, registered: true, status: out?.key?.status ?? null };
+      } catch (err) {
+        // The file exists now, so say how to finish rather than leave an unregistered key unexplained.
+        throw new Error(`The key was made at ${key.keyFile} but could not be registered: ${(err as Error).message}. Sign in, then run: canopi keys register --key ${key.keyFile}`);
+      }
+    });
+  });
+
+keys
+  .command('register')
+  .description('Register a signing key file with the account you are signed in as')
+  .option('--key <file>', 'Signing key file (made by canopi keys create)', defaultSigningKeyFile())
+  .option('--label <text>', 'A name for this key, up to 80 characters')
+  .action(async (opts, cmd) => {
+    await run(cmd, async () => {
+      const key = loadSigningKey(String(opts.key));
+      const out = await registerSigningKey(clientFromCmd(cmd), key, opts.label);
+      return { ok: true, key: key.id, created: Boolean(out?.created), status: out?.key?.status ?? null };
+    });
+  });
+
+keys
+  .command('list')
+  .description('Your signing keys, open and closed')
+  .action(async (_opts, cmd) => {
+    await run(cmd, async () => {
+      const out = await listSigningKeys(clientFromCmd(cmd));
+      return { keys: out?.keys ?? [] };
+    });
+  });
+
+keys
+  .command('close')
+  .description('Close a signing key. It can sign nothing more and cannot be reopened; posts it already signed keep verifying')
+  .argument('<keyId>', 'Key id (from canopi keys list)')
+  .option('--reason <text>', 'Why, for your own record (e.g. lost laptop)')
+  .action(async (keyId, opts, cmd) => {
+    await run(cmd, async () => ({ ok: true, ...(await closeSigningKey(clientFromCmd(cmd), String(keyId), opts.reason)) }));
   });
 
 const agent = program
@@ -476,6 +534,12 @@ const targetOptions = (c: Command) =>
     .option('--tag-type <tag>', "Smart tag, e.g. 'pro-human-ai' (writes only)")
     .option('--payload <json>', 'Smart tag payload as a JSON object (writes only)');
 
+/** `--sign [keyFile]` on the commands that post: sign the post with your signing key. */
+const signOption = (c: Command) =>
+  c.option('--sign [keyFile]', 'Sign the post with your signing key (default file: ~/.config/canopi/signing-key.pem; make one with canopi keys create)');
+const signerFrom = (opts: { sign?: string | boolean }) =>
+  opts.sign ? loadSigningKey(typeof opts.sign === 'string' ? opts.sign : defaultSigningKeyFile()) : undefined;
+
 targetOptions(
   messages
     .command('list')
@@ -491,45 +555,45 @@ targetOptions(
   });
 });
 
-targetOptions(
+targetOptions(signOption(
   messages
     .command('create')
     .description('Post a message on a page (requires auth)')
     .requiredOption('--content <text>', 'Message body')
     .option('--status <status>', 'published or draft', 'published'),
-).action(async (opts, cmd) => {
+)).action(async (opts, cmd) => {
   await run(cmd, async () => {
     const client = clientFromCmd(cmd);
     const target = await resolveTarget(client, opts);
-    return postMessage(client, target, { content: opts.content, status: opts.status, sourceApp: 'canopi-cli', tagType: opts.tagType, payload: parsePayloadJson(opts.payload) });
+    return postMessage(client, target, { content: opts.content, status: opts.status, sourceApp: 'canopi-cli', tagType: opts.tagType, payload: parsePayloadJson(opts.payload), signWith: signerFrom(opts) });
   });
 });
 
-targetOptions(
+targetOptions(signOption(
   messages
     .command('reply')
     .description('Reply to a message (requires auth; agent scope: reply)')
     .requiredOption('--to <messageId>', 'Parent message id')
     .requiredOption('--content <text>', 'Reply body'),
-).action(async (opts, cmd) => {
+)).action(async (opts, cmd) => {
   await run(cmd, async () => {
     const client = clientFromCmd(cmd);
     const target = await resolveTarget(client, opts);
-    return postMessage(client, target, { content: opts.content, parentId: opts.to, sourceApp: 'canopi-cli', tagType: opts.tagType, payload: parsePayloadJson(opts.payload) });
+    return postMessage(client, target, { content: opts.content, parentId: opts.to, sourceApp: 'canopi-cli', tagType: opts.tagType, payload: parsePayloadJson(opts.payload), signWith: signerFrom(opts) });
   });
 });
 
-targetOptions(
+targetOptions(signOption(
   messages
     .command('quote')
     .description('Quote a message in a new post (requires auth; agent scope: quote)')
     .requiredOption('--quote-id <messageId>', 'Message being quoted')
     .requiredOption('--content <text>', 'Your commentary'),
-).action(async (opts, cmd) => {
+)).action(async (opts, cmd) => {
   await run(cmd, async () => {
     const client = clientFromCmd(cmd);
     const target = await resolveTarget(client, opts);
-    return postMessage(client, target, { content: opts.content, quoteId: opts.quoteId, sourceApp: 'canopi-cli', tagType: opts.tagType, payload: parsePayloadJson(opts.payload) });
+    return postMessage(client, target, { content: opts.content, quoteId: opts.quoteId, sourceApp: 'canopi-cli', tagType: opts.tagType, payload: parsePayloadJson(opts.payload), signWith: signerFrom(opts) });
   });
 });
 

@@ -89,6 +89,20 @@ canopi verify <postId> --pretty
 
 Canopi seals a record of each post when it is made, edited or deleted. `verify` reads that record and Canopi's published keys (`/.well-known/canopi-provenance`) and checks them on your machine: the record's id, the seal, that each record follows the one before it, and that the text shown now is the text that was sealed. `ok` is `true`, `false` (exit code 1, with a `reason`: `content`, `seal`, `id`, `shape` or `chain`), or `null` for a post with no sealed record. No sign-in is needed for a public post.
 
+A post its author signed reads `"level": 2, "label": "Signed by the author"`, with `authorKey`. `verify` then also checks the author's signature; a record that names an author key whose signature does not verify fails with `reason: "author"`.
+
+## Sign your posts
+
+```bash
+canopi keys create --label laptop        # makes ~/.config/canopi/signing-key.pem (mode 0600) and registers the public half
+canopi messages create --url https://example.org/page --content "I wrote this" --sign
+canopi keys list
+canopi keys close <keyId> --reason "lost laptop"
+```
+
+A signing key is an Ed25519 key made on your machine. Only the public half goes to Canopi, with a signature proving you hold the private half. It is not a sign-in key and it is public, so anyone can check your posts. With `--sign` (also on `reply` and `quote`), the CLI asks Canopi for the record it would seal for your post, checks that record is about your text and your key, signs it, and sends the post with the signature. Canopi refuses a post whose signature does not match. Closing a key cannot be undone; posts it already signed keep verifying. An edit is not signed yet, so an edited post reads "Sealed by Canopi" again.
+
+
 A valid seal shows what Canopi recorded and that the text has not changed since. It does not show that the text is true, and the key is Canopi's, not the author's.
 
 ## Behaviour
