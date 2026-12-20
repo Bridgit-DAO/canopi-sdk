@@ -5,6 +5,7 @@
  * Square: the community comes from --community-id or from the embed's config (--embed),
  * and the page from --page-id or a URL the server normalizes (--url).
  */
+import { signedPost, type SigningKey } from './signing.js';
 import { CanopiHttpError, type CanopiClient } from './client.js';
 
 export type TargetInput = {
@@ -73,6 +74,8 @@ export type PostInput = {
   /** Smart tag, e.g. 'pro-human-ai'; payload is validated server-side against the tag schema. */
   tagType?: string;
   payload?: Record<string, unknown>;
+  /** Sign the post with this key (see signing.ts). A draft cannot be signed. */
+  signWith?: SigningKey;
 };
 
 export function parsePayloadJson(raw: string | undefined): Record<string, unknown> | undefined {
@@ -85,22 +88,27 @@ export function parsePayloadJson(raw: string | undefined): Record<string, unknow
 
 export function postMessage(client: CanopiClient, target: Target, input: PostInput) {
   if (!input.content || !input.content.trim()) throw new Error('content is required');
-  return client.request(ENDPOINTS.messages, {
-    method: 'POST',
-    auth: true,
-    body: {
-      pageId: target.pageId,
-      communityId: target.communityId,
-      embedInstanceId: target.embedInstanceId,
-      content: input.content,
-      parentId: input.parentId,
-      quoteId: input.quoteId,
-      status: input.status ?? 'published',
-      sourceApp: input.sourceApp,
-      tagType: input.tagType,
-      payload: input.payload,
-    },
-  });
+  const send = (signing?: Record<string, unknown>) =>
+    client.request(ENDPOINTS.messages, {
+      method: 'POST',
+      auth: true,
+      body: {
+        pageId: target.pageId,
+        communityId: target.communityId,
+        embedInstanceId: target.embedInstanceId,
+        content: input.content,
+        parentId: input.parentId,
+        quoteId: input.quoteId,
+        status: input.status ?? 'published',
+        sourceApp: input.sourceApp,
+        tagType: input.tagType,
+        payload: input.payload,
+        ...(signing ? { signing } : {}),
+      },
+    });
+  if (!input.signWith) return send();
+  if ((input.status ?? 'published') !== 'published') throw new Error('A draft cannot be signed. Sign it when you publish it.');
+  return signedPost(send, input.signWith, input.content, { parentId: input.parentId ?? null });
 }
 
 export function listMessages(
