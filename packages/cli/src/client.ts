@@ -138,6 +138,24 @@ export class CanopiClient {
     return res;
   }
 
+  /** GET a binary file (no retries). A non-2xx answer throws CanopiHttpError. */
+  async requestBytes(path: string, opts: { maxBytes?: number } = {}): Promise<Buffer> {
+    const headers = this.headers(false);
+    delete headers['Content-Type'];
+    headers.Accept = 'application/octet-stream';
+    const envTimeout = Number(process.env.CANOPI_TIMEOUT_MS) > 0 ? Number(process.env.CANOPI_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS;
+    let res: Response;
+    try {
+      res = await this.fetchImpl(this.buildUrl(path), { method: 'GET', headers, signal: AbortSignal.timeout(envTimeout) });
+    } catch (err) {
+      throw new CanopiHttpError(0, { error: 'network_error', message: err instanceof Error ? err.message : String(err) });
+    }
+    if (!res.ok) throw new CanopiHttpError(res.status, null);
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (opts.maxBytes && buf.length > opts.maxBytes) throw new CanopiHttpError(res.status, { error: 'too_large' });
+    return buf;
+  }
+
   async request<T = unknown>(path: string, options: RequestOptions = {}): Promise<T> {
     const { method = 'GET', auth = false, query, body } = options;
     const url = this.buildUrl(path, query);

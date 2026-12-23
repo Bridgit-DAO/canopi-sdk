@@ -12,6 +12,8 @@
  *   5. when the record names an author key, the author's own signature over the same body verifies with
  *      the public key the record carries, that key hashes to the id inside the sealed body, and Canopi's
  *      seal attests the key was the author's and open. Then the post is "Signed by the author".
+ *   6. the newest record is in Canopi's public log, in a checkpoint signed with a published seal key, and
+ *      that log extends the one this machine saw last time (src/provenanceLog.ts).
  *
  * A valid seal shows what Canopi recorded and that the text has not changed since. It does not show that
  * the text is true. A seal alone is Canopi's key, not the author's; an author signature is a key the
@@ -21,6 +23,8 @@
  */
 import crypto from 'node:crypto';
 import type { CanopiClient } from './client.js';
+import { checkLog, type CheckpointStore, type LogCheck } from './provenanceLog.js';
+import { checkWitness, type WitnessCheck } from './provenanceWitness.js';
 
 export const PROVENANCE_DOMAIN = 'canopi.provenance';
 export const PROVENANCE_VERSION = 2;
@@ -188,7 +192,8 @@ export type VerifyResult = {
   post: string;
   /** true: every record verifies here. false: something does not. null: the post has no sealed record. */
   ok: boolean | null;
-  level: 0 | 1 | 2;
+  /** 3 "Witnessed": signed by the author, and in a checkpoint whose Bitcoin timestamp was checked here. */
+  level: 0 | 1 | 2 | 3;
   label: string;
   /** The author's signing key on the newest record, when they signed it. */
   authorKey: string | null;
@@ -200,6 +205,10 @@ export type VerifyResult = {
   /** What Canopi's API said about the same record, to compare. */
   server: { level: number | null; valid: boolean | null; label: string | null };
   history: VerifyStep[];
+  /** The newest record's place in Canopi's public log (slice 4). Absent when the log was not checked. */
+  log?: LogCheck;
+  /** The Bitcoin timestamp of a checkpoint that holds the newest record (slice 4b). Absent when not checked. */
+  witness?: WitnessCheck;
   note: string;
 };
 
@@ -212,6 +221,10 @@ const LABELS = {
   seal: 'Seal does not verify',
   record: 'Record does not verify',
   chain: 'Record history is broken',
+  log: 'Log proof does not verify',
+  inconsistent: 'Log does not match the one seen before',
+  witnessed: 'Witnessed',
+  witness: 'Bitcoin timestamp does not verify',
 } as const;
 
 /**
@@ -308,7 +321,11 @@ function hasAuth(client: CanopiClient): boolean {
  * Fetch a post's record, Canopi's published keys and the post's text, and check them here.
  * Signed in or not: a post you may not read answers "Post not found", as it does everywhere else.
  */
-export async function verifyPost(client: CanopiClient, postId: string): Promise<VerifyResult> {
+export async function verifyPost(
+  client: CanopiClient,
+  postId: string,
+  opts: { checkpoints?: CheckpointStore | null; explorers?: string[]; fetchImpl?: typeof fetch } = {},
+): Promise<VerifyResult> {
   const id = String(postId || '').trim().toLowerCase();
   if (!UUID_RE.test(id)) throw new Error('verify needs a post id (a UUID).');
   const auth = hasAuth(client);
@@ -326,5 +343,21 @@ export async function verifyPost(client: CanopiClient, postId: string): Promise<
       text = null; // the record still checks; the text is reported as not checked
     }
   }
-  return checkRecord({ ...record, post: record?.post ?? id }, discovery, text);
+  const result = checkRecord({ ...record, post: record?.post ?? id }, discovery, text);
+  if (!current) return result;
+  // The log (slice 4): the newest record is in a signed checkpoint, and the log is the one seen before.
+  const log = await checkLog(client, current, discovery, opts.checkpoints ?? null);
+  result.log = log;
+  if (result.ok !== false && (log.state === 'invalid' || log.state === 'inconsistent')) {
+    return { ...result, ok: false, level: 0, authorKey: null, reason: 'log', label: log.state === 'invalid' ? LABELS.log : LABELS.inconsistent };
+  }
+  // The witness (slice 4b): a checkpoint that holds the record is in a Bitcoin block, checked here.
+  if (result.ok !== true) return result;
+  const witness = await checkWitness(client, current, discovery, { explorers: opts.explorers, fetchImpl: opts.fetchImpl });
+  result.witness = witness;
+  if (witness.state === 'invalid') {
+    return { ...result, ok: false, level: 0, authorKey: null, reason: 'witness', label: LABELS.witness };
+  }
+  if (witness.state === 'bitcoin' && result.level === 2) return { ...result, level: 3, label: LABELS.witnessed };
+  return result;
 }

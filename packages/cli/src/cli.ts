@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import { Command } from 'commander';
 import { loginViaWeb3AuthRelay, refreshEmbedToken } from './auth/web3auth.js';
 import { CanopiClient } from './client.js';
@@ -34,6 +35,7 @@ import {
 } from './config.js';
 import { fail, printJson } from './output.js';
 import { verifyPost } from './provenance.js';
+import { fileCheckpointStore } from './provenanceLog.js';
 import { closeSigningKey, defaultSigningKeyFile, listSigningKeys, loadSigningKey, registerSigningKey, signingKeygen } from './signing.js';
 import { checkModule, initModule, moduleStatus, STAGING_API, submitModule } from './module.js';
 
@@ -77,11 +79,14 @@ async function run<T>(cmd: Command, fn: () => Promise<T>): Promise<void> {
 
 program
   .command('verify')
-  .description('Check a post\'s provenance record on this machine: the record id, Canopi\'s seal, the author\'s signature when there is one, the history, and that the text shown now is the text that was sealed. Exits 1 when a check fails.')
+  .description('Check a post\'s provenance record on this machine: the record id, Canopi\'s seal, the author\'s signature when there is one, the history, that the text shown now is the text that was sealed, the public log, and the Bitcoin timestamp of the log (block headers from CANOPI_BTC_EXPLORERS, default blockstream.info and mempool.space; "off" skips it). Exits 1 when a check fails.')
   .argument('<postId>', 'Post id')
   .action(async (postId: string, _opts, cmd) => {
     try {
-      const result = await verifyPost(clientFromCmd(cmd), postId);
+      // The newest log checkpoint seen is remembered beside the config, so the next verify can show the log
+      // only grew. CANOPI_CHECKPOINTS_FILE moves it; "off" stops it.
+      const file = process.env.CANOPI_CHECKPOINTS_FILE?.trim() || path.join(path.dirname(getConfigFilePath()), 'checkpoints.json');
+      const result = await verifyPost(clientFromCmd(cmd), postId, { checkpoints: file === 'off' ? null : fileCheckpointStore(file) });
       printJson(result, prettyFromCmd(cmd));
       if (result.ok === false) process.exitCode = 1;
     } catch (err) {
