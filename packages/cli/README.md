@@ -91,6 +91,8 @@ Canopi seals a record of each post when it is made, edited or deleted. `verify` 
 
 A post its author signed reads `"level": 2, "label": "Signed by the author"`, with `authorKey`. `verify` then also checks the author's signature; a record that names an author key whose signature does not verify fails with `reason: "author"`.
 
+`verify` also checks Canopi's public log. It asks for the post's place in the log and a signed checkpoint, then checks that the record is in that checkpoint and that the log only grew since the last checkpoint this machine saw (kept in `checkpoints.json` beside the config; `CANOPI_CHECKPOINTS_FILE` moves it, `off` stops it). A failure here reads `reason: "log"`. Each checkpoint is timestamped with OpenTimestamps. Once one is confirmed in Bitcoin, `verify` reads its `.ots` file and checks it against the block header from every explorer in `CANOPI_BTC_EXPLORERS` (default `https://blockstream.info/api,https://mempool.space/api`; they must agree; `off` skips it). An author-signed post in a confirmed checkpoint reads `"level": 3, "label": "Witnessed"`. A failed Bitcoin check reads `reason: "witness"`; explorers that cannot be reached leave the level where it was and say so.
+
 ## Sign your posts
 
 ```bash
